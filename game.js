@@ -1,6 +1,11 @@
 import { GAME_STATES, createStateManager } from "./js/state.js";
 import { drawBackground } from "./js/renderer.js";
-import { renderMenu, handleMenuClick } from "./js/menu.js";
+import {
+    renderMenu,
+    handleMenuClick,
+    handleMenuMouseMove,
+    handleMenuMouseDown
+} from "./js/menu.js";
 import { initLevel, updateGameplay, renderGameplay, handleGameplayClick } from "./js/gameplay.js";
 
 const canvas = document.getElementById("gameCanvas");
@@ -22,6 +27,19 @@ function getCanvasCoordinates(event) {
 function startLevel(levelIndex) {
     initLevel(levelIndex, stateManager);
 }
+
+canvas.addEventListener("mousemove", (event) => {
+    const { x, y } = getCanvasCoordinates(event);
+    handleMenuMouseMove(x, y);
+});
+
+canvas.addEventListener("mousedown", () => {
+    handleMenuMouseDown(true);
+});
+
+window.addEventListener("mouseup", () => {
+    handleMenuMouseDown(false);
+});
 
 canvas.addEventListener("click", (event) => {
     const { x, y } = getCanvasCoordinates(event);
@@ -47,9 +65,9 @@ function gameLoop(timestamp) {
         renderGameplay(ctx, canvas);
     } else if (state === GAME_STATES.PAUSED) {
         renderGameplay(ctx, canvas);
-        renderMenu(ctx, canvas, stateManager);
+        renderMenu(ctx, canvas, stateManager, timeSeconds);
     } else {
-        renderMenu(ctx, canvas, stateManager);
+        renderMenu(ctx, canvas, stateManager, timeSeconds);
     }
 
     requestAnimationFrame(gameLoop);

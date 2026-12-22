@@ -193,33 +193,55 @@ export function drawBackground(ctx, canvas, time = 0) {
     drawResonatorBars(ctx, canvas, time);
 }
 
-export function drawTitle(ctx, canvas, yOffset = -60) {
+export function drawTitle(ctx, canvas, yOffset = -60, time = 0) {
+    const floatY = Math.sin(time * 2.2) * 5;
+    const glowPulse = 14 + Math.sin(time * 3.1) * 6;
+
     ctx.save();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    ctx.shadowColor = "rgba(34, 211, 238, 0.55)";
-    ctx.shadowBlur = 18;
+    ctx.shadowColor = "rgba(34, 211, 238, 0.7)";
+    ctx.shadowBlur = glowPulse;
     ctx.font = "bold 50px system-ui, -apple-system, sans-serif";
     ctx.fillStyle = "#f8fafc";
-    ctx.fillText("MARIMBA RHEOSTAT", canvas.width / 2, canvas.height / 2 + yOffset);
+    ctx.fillText("MARIMBA RHEOSTAT", canvas.width / 2, canvas.height / 2 + yOffset + floatY);
 
     ctx.shadowBlur = 0;
-    ctx.font = "600 16px system-ui, -apple-system, sans-serif";
+    ctx.font = "600 15px system-ui, -apple-system, sans-serif";
     ctx.fillStyle = "#fbbf24";
-    ctx.fillText("2D ARCADE STRATEGY", canvas.width / 2, canvas.height / 2 + yOffset + 40);
+    ctx.fillText("2D ARCADE STRATEGY", canvas.width / 2, canvas.height / 2 + yOffset + 40 + floatY);
     ctx.restore();
 }
 
-export function drawButton(ctx, rect, label, isHighlighted = false) {
+export function drawButton(ctx, rect, label, options = {}) {
+    const {
+        isHighlighted = false,
+        hoverAmount = 0,
+        isPressed = false
+    } = typeof options === "boolean" ? { isHighlighted: options } : options;
+
+    const scale = isPressed ? 0.96 : 1 + hoverAmount * 0.035;
+    const cx = rect.x + rect.width / 2;
+    const cy = rect.y + rect.height / 2;
+
     ctx.save();
-    ctx.fillStyle = isHighlighted ? "#0891b2" : "rgba(22, 18, 48, 0.9)";
-    ctx.strokeStyle = isHighlighted ? "#22d3ee" : "rgba(148, 163, 184, 0.4)";
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    ctx.translate(-cx, -cy);
+
+    ctx.fillStyle = isHighlighted
+        ? hoverAmount > 0.2 ? "#06b6d4" : "#0891b2"
+        : hoverAmount > 0.2 ? "rgba(36, 29, 78, 0.95)" : "rgba(22, 18, 48, 0.9)";
+
+    ctx.strokeStyle = isHighlighted
+        ? "#67e8f9"
+        : hoverAmount > 0.2 ? "#22d3ee" : "rgba(148, 163, 184, 0.4)";
     ctx.lineWidth = 2;
 
-    if (isHighlighted) {
-        ctx.shadowColor = "rgba(34, 211, 238, 0.45)";
-        ctx.shadowBlur = 12;
+    if (isHighlighted || hoverAmount > 0.1) {
+        ctx.shadowColor = isHighlighted ? "rgba(34, 211, 238, 0.55)" : "rgba(34, 211, 238, 0.35)";
+        ctx.shadowBlur = 10 + hoverAmount * 8;
     }
 
     ctx.beginPath();
@@ -232,7 +254,7 @@ export function drawButton(ctx, rect, label, isHighlighted = false) {
     ctx.font = "bold 16px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(label, rect.x + rect.width / 2, rect.y + rect.height / 2);
+    ctx.fillText(label, cx, cy);
     ctx.restore();
 }
 
