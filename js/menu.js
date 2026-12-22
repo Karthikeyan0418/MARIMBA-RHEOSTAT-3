@@ -261,6 +261,54 @@ export function renderMenu(ctx, canvas, stateManager, time = 0) {
             label: "Main Menu",
             rect: { x: centerX, y: canvas.height / 2 + 68, width: btnWidth, height: btnHeight }
         });
+        return;
+    }
+
+    if (state === GAME_STATES.VICTORY) {
+        const { score, deliveredCount } = getScoreSummary();
+        const hasNext = stateManager.getLevelIndex() + 1 < LEVELS.length;
+        ctx.save();
+        ctx.fillStyle = "rgba(10, 24, 20, 0.85)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+
+        drawPanelHeader(ctx, canvas, "Level Complete!");
+
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#34d399";
+        ctx.font = "bold 22px system-ui, -apple-system, sans-serif";
+        ctx.fillText(`Final Score: ${score}`, canvas.width / 2, canvas.height / 2 - 55);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "16px system-ui, -apple-system, sans-serif";
+        ctx.fillText(`Objects Delivered: ${deliveredCount}`, canvas.width / 2, canvas.height / 2 - 22);
+        ctx.restore();
+
+        const btnWidth = 220;
+        const btnHeight = 42;
+        const centerX = canvas.width / 2 - btnWidth / 2;
+        let y = canvas.height / 2 + 8;
+
+        if (hasNext) {
+            drawInteractiveButton(ctx, {
+                id: "nextLevel",
+                label: "Next Level",
+                isHighlighted: true,
+                rect: { x: centerX, y, width: btnWidth, height: btnHeight }
+            });
+            y += 54;
+        }
+        drawInteractiveButton(ctx, {
+            id: "restart",
+            label: "Restart Level",
+            isHighlighted: !hasNext,
+            rect: { x: centerX, y, width: btnWidth, height: btnHeight }
+        });
+        drawInteractiveButton(ctx, {
+            id: "menu",
+            label: "Main Menu",
+            rect: { x: centerX, y: y + 54, width: btnWidth, height: btnHeight }
+        });
     }
 }
 
@@ -335,6 +383,32 @@ export function handleMenuClick(x, y, canvas, stateManager, onStartLevel) {
         const restartRect = { x: centerX, y: canvas.height / 2 + 10, width: btnWidth, height: btnHeight };
         const menuRect = { x: centerX, y: canvas.height / 2 + 68, width: btnWidth, height: btnHeight };
 
+        if (isPointInRect(x, y, restartRect)) {
+            onStartLevel(stateManager.getLevelIndex());
+        } else if (isPointInRect(x, y, menuRect)) {
+            stateManager.setState(GAME_STATES.MENU);
+        }
+        return;
+    }
+
+    if (state === GAME_STATES.VICTORY) {
+        const hasNext = stateManager.getLevelIndex() + 1 < LEVELS.length;
+        const btnWidth = 220;
+        const btnHeight = 42;
+        const centerX = canvas.width / 2 - btnWidth / 2;
+        let y = canvas.height / 2 + 8;
+
+        if (hasNext) {
+            const nextRect = { x: centerX, y, width: btnWidth, height: btnHeight };
+            if (isPointInRect(x, y, nextRect)) {
+                onStartLevel(stateManager.getLevelIndex() + 1);
+                return;
+            }
+            y += 54;
+        }
+
+        const restartRect = { x: centerX, y, width: btnWidth, height: btnHeight };
+        const menuRect = { x: centerX, y: y + 54, width: btnWidth, height: btnHeight };
         if (isPointInRect(x, y, restartRect)) {
             onStartLevel(stateManager.getLevelIndex());
         } else if (isPointInRect(x, y, menuRect)) {

@@ -1,8 +1,8 @@
 export const LEVELS = [
     {
         id: 1,
-        name: "Level 1: First Resonance",
-        description: "Guide resonance orbs along the main conveyor to the goal.",
+        name: "Level 1: FIRST RHYTHM",
+        description: "Click & drag R1 or R2 (or use Arrow keys) to adjust conveyor speed and deliver 5 orbs!",
         gridCols: 8,
         gridRows: 5,
         startingEnergy: 100,
@@ -26,9 +26,7 @@ export const LEVELS = [
         destinations: [
             { x: 840, y: 200, radius: 28, label: "GOAL" }
         ],
-        obstacles: [
-            { x: 520, y: 290, width: 70, height: 44, label: "DAMPER" }
-        ]
+        obstacles: []
     },
     {
         id: 2,

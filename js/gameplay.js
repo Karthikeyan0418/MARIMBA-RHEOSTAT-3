@@ -213,6 +213,12 @@ export function updateGameplay(deltaTime, stateManager) {
                 obj.distance = 0;
                 obj.spawnAge = 0;
                 nextObjects.push(obj);
+
+                if (score >= activeLevel.targetScore && stateManager) {
+                    playTone(783.99, 0.3, "triangle", 0.14);
+                    stateManager.setState(GAME_STATES.VICTORY);
+                    return;
+                }
             } else {
                 obj.distance = obj.distance % obj.totalLength;
                 nextObjects.push(obj);
@@ -489,6 +495,15 @@ export function renderGameplay(ctx, canvas) {
     drawDestinations(ctx);
     drawRheostatPoints(ctx);
     drawMovingObjects(ctx);
+
+    if (activeLevel.id === 1) {
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "14px system-ui, -apple-system, sans-serif";
+        ctx.fillText(activeLevel.description, canvas.width / 2, canvas.height - 42);
+        ctx.restore();
+    }
 }
 
 export function handleGameplayMouseDown(x, y) {

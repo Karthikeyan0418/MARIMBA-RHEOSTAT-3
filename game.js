@@ -86,7 +86,11 @@ function gameLoop(timestamp) {
     if (state === GAME_STATES.PLAYING) {
         updateGameplay(deltaTime, stateManager);
         renderGameplay(ctx, canvas);
-    } else if (state === GAME_STATES.PAUSED || state === GAME_STATES.GAME_OVER) {
+    } else if (
+        state === GAME_STATES.PAUSED ||
+        state === GAME_STATES.GAME_OVER ||
+        state === GAME_STATES.VICTORY
+    ) {
         renderGameplay(ctx, canvas);
         renderMenu(ctx, canvas, stateManager, timeSeconds);
     } else {
