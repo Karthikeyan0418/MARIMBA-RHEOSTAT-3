@@ -32,6 +32,9 @@ let activeLevel = null;
 let energy = 0;
 let score = 0;
 let deliveredCount = 0;
+let levelTimeRemaining = 90;
+let hudMessage = "";
+let hudMessageTimer = 0;
 let animTime = 0;
 let spawnTimer = 0;
 let tideTimer = 0;
@@ -97,6 +100,11 @@ function spawnRheostatPulse(node) {
     });
 }
 
+function showHudMessage(msg, duration = 2.0) {
+    hudMessage = msg;
+    hudMessageTimer = duration;
+}
+
 function setNodeResistance(nodeIndex, newResistance) {
     if (!activeLevel || nodeIndex < 0 || nodeIndex >= activeLevel.rheostatNodes.length) return;
     const clamped = Math.max(0, Math.min(100, Math.round(newResistance)));
@@ -114,6 +122,9 @@ export function initLevel(levelIndex, stateManager) {
     energy = activeLevel.startingEnergy;
     score = 0;
     deliveredCount = 0;
+    levelTimeRemaining = 90;
+    hudMessage = `${activeLevel.name} — Ready!`;
+    hudMessageTimer = 2.2;
     animTime = 0;
     spawnTimer = 0;
     tideTimer = 0;
@@ -165,6 +176,16 @@ export function updateGameplay(deltaTime, stateManager) {
     const dt = Math.min(deltaTime, 100) * 0.001;
     animTime += dt;
     spawnTimer += dt;
+    levelTimeRemaining = Math.max(0, levelTimeRemaining - dt);
+    if (hudMessageTimer > 0) {
+        hudMessageTimer = Math.max(0, hudMessageTimer - dt);
+    }
+
+    if (levelTimeRemaining <= 0 && stateManager) {
+        playTone(140, 0.35, "sawtooth", 0.16);
+        stateManager.setState(GAME_STATES.GAME_OVER);
+        return;
+    }
 
     if (activeLevel.hasTides) {
         tideTimer += dt;
@@ -173,6 +194,10 @@ export function updateGameplay(deltaTime, stateManager) {
             tideTimer -= interval;
             targetTideDirection *= -1;
             tideGraceTimer = 0.45;
+            showHudMessage(
+                targetTideDirection === 1 ? "Tide Reversed: FLOOD →" : "Tide Reversed: ← EBB",
+                1.8
+            );
             playTone(targetTideDirection === 1 ? 440 : 330, 0.2, "sine", 0.08);
         }
         // Smoothly transition tideDirection toward targetTideDirection
@@ -258,6 +283,7 @@ export function updateGameplay(deltaTime, stateManager) {
             if (deliveredDest) {
                 deliveredCount += 1;
                 score += 10;
+                showHudMessage("Orb Delivered! +10", 1.2);
                 playTone(587.33, 0.18, "triangle", 0.1);
                 pulseEffects.push({
                     x: deliveredDest.x,
@@ -536,29 +562,50 @@ function drawMovingObjects(ctx) {
 export function renderGameplay(ctx, canvas) {
     if (!activeLevel) return;
 
+    // Top HUD bar
     ctx.save();
-    ctx.fillStyle = "rgba(12, 10, 29, 0.88)";
+    ctx.fillStyle = "rgba(12, 10, 29, 0.92)";
     ctx.fillRect(0, 0, canvas.width, 64);
-    ctx.strokeStyle = "rgba(34, 211, 238, 0.3)";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.35)";
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(0, 64);
     ctx.lineTo(canvas.width, 64);
     ctx.stroke();
 
     ctx.fillStyle = "#f8fafc";
-    ctx.font = "bold 18px system-ui, -apple-system, sans-serif";
+    ctx.font = "bold 17px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(activeLevel.name, 20, 32);
+    ctx.fillText(activeLevel.name, 18, 22);
+
+    // Progress bar toward targetScore
+    const progress = Math.min(1, score / activeLevel.targetScore);
+    ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+    ctx.beginPath();
+    ctx.roundRect(18, 38, 180, 10, 5);
+    ctx.fill();
+    ctx.fillStyle = "#34d399";
+    ctx.beginPath();
+    ctx.roundRect(18, 38, 180 * progress, 10, 5);
+    ctx.fill();
 
     ctx.fillStyle = "#fbbf24";
-    ctx.font = "600 15px system-ui, -apple-system, sans-serif";
+    ctx.font = "600 14px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-        `Energy: ${energy}   |   Delivered: ${deliveredCount}   |   Score: ${score} / ${activeLevel.targetScore}`,
-        300,
-        32
+        `Score: ${score}/${activeLevel.targetScore}   |   Delivered: ${deliveredCount}   |   Time: ${Math.ceil(levelTimeRemaining)}s`,
+        220,
+        22
     );
+
+    const selNode = activeLevel.rheostatNodes[selectedNodeIndex];
+    if (selNode) {
+        const selRes = nodeResistances[selectedNodeIndex] ?? 50;
+        const selSpd = pathSpeeds[selNode.pathIndex] ?? 95;
+        ctx.fillStyle = "#67e8f9";
+        ctx.font = "13px system-ui, -apple-system, sans-serif";
+        ctx.fillText(`Selected ${selNode.label}: ${selRes}Ω (${selSpd} px/s)`, 220, 44);
+    }
     ctx.restore();
 
     drawButton(ctx, getPauseButton(canvas), "Pause");
@@ -569,6 +616,25 @@ export function renderGameplay(ctx, canvas) {
     drawDestinations(ctx);
     drawRheostatPoints(ctx);
     drawMovingObjects(ctx);
+
+    if (hudMessageTimer > 0 && hudMessage) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, hudMessageTimer);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(canvas.width / 2 - 140, canvas.height - 76, 280, 28, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(hudMessage, canvas.width / 2, canvas.height - 62);
+        ctx.restore();
+    }
 
     if (activeLevel.hasTides) {
         const isFlood = targetTideDirection === 1;
