@@ -30,12 +30,14 @@ export const LEVELS = [
     },
     {
         id: 2,
-        name: "Level 2: Harmonic Split",
-        description: "Balance energy across two parallel conveyor lanes.",
+        name: "Level 2: DUAL CURRENTS",
+        description: "Balance two lanes as Flood & Ebb tides reverse conveyor directions!",
         gridCols: 9,
         gridRows: 5,
         startingEnergy: 120,
         targetScore: 100,
+        hasTides: true,
+        tideInterval: 6,
         conveyorPaths: [
             {
                 color: "#22d3ee",
@@ -57,8 +59,10 @@ export const LEVELS = [
             }
         ],
         rheostatNodes: [
-            { x: 280, y: 180, label: "R1", accent: "#22d3ee", pathIndex: 0 },
-            { x: 640, y: 360, label: "R2", accent: "#e879f9", pathIndex: 1 }
+            { x: 250, y: 180, label: "R1", accent: "#22d3ee", pathIndex: 0 },
+            { x: 640, y: 180, label: "R2", accent: "#fbbf24", pathIndex: 0 },
+            { x: 250, y: 360, label: "R3", accent: "#e879f9", pathIndex: 1 },
+            { x: 640, y: 360, label: "R4", accent: "#34d399", pathIndex: 1 }
         ],
         destinations: [
             { x: 845, y: 180, radius: 26, label: "GOAL A" },

@@ -34,6 +34,8 @@ let score = 0;
 let deliveredCount = 0;
 let animTime = 0;
 let spawnTimer = 0;
+let tideTimer = 0;
+let tideDirection = 1; // 1 = FLOOD (forward), -1 = EBB (reverse)
 let pathSpeeds = [];
 let pathOffsets = [];
 let nodeResistances = [];
@@ -112,6 +114,8 @@ export function initLevel(levelIndex, stateManager) {
     deliveredCount = 0;
     animTime = 0;
     spawnTimer = 0;
+    tideTimer = 0;
+    tideDirection = 1;
     selectedNodeIndex = 0;
     draggingNodeIndex = -1;
     pulseEffects = [];
@@ -147,6 +151,16 @@ export function updateGameplay(deltaTime, stateManager) {
     animTime += dt;
     spawnTimer += dt;
 
+    if (activeLevel.hasTides) {
+        tideTimer += dt;
+        const interval = activeLevel.tideInterval || 6;
+        if (tideTimer >= interval) {
+            tideTimer -= interval;
+            tideDirection *= -1;
+            playTone(tideDirection === 1 ? 440 : 330, 0.2, "sine", 0.08);
+        }
+    }
+
     if (spawnTimer >= 2.4 && movingObjects.length < activeLevel.conveyorPaths.length * 4) {
         spawnTimer = 0;
         activeLevel.conveyorPaths.forEach((path, pathIndex) => {
@@ -161,14 +175,18 @@ export function updateGameplay(deltaTime, stateManager) {
     }
 
     for (let i = 0; i < pathOffsets.length; i++) {
-        pathOffsets[i] = (pathOffsets[i] + pathSpeeds[i] * dt * 0.5) % 24;
+        pathOffsets[i] = (pathOffsets[i] + pathSpeeds[i] * tideDirection * dt * 0.5) % 24;
     }
 
     const nextObjects = [];
     for (const obj of movingObjects) {
         const speed = pathSpeeds[obj.pathIndex] ?? 95;
         obj.spawnAge = Math.min(0.3, (obj.spawnAge ?? 0.3) + dt);
-        obj.distance += speed * dt;
+        obj.distance += speed * tideDirection * dt;
+
+        if (obj.distance < 0) {
+            obj.distance = 0;
+        }
 
         const path = activeLevel.conveyorPaths[obj.pathIndex];
         const pos = getPointOnPath(path.points, obj.distance);
@@ -292,7 +310,8 @@ function drawConveyorPaths(ctx) {
         for (let i = 1; i < pts.length; i++) {
             const p0 = pts[i - 1];
             const p1 = pts[i];
-            const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+            const baseAngle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+            const angle = tideDirection === 1 ? baseAngle : baseAngle + Math.PI;
             drawDirectionArrow(ctx, (p0.x + p1.x) / 2, (p0.y + p1.y) / 2, angle, path.color);
         }
 
@@ -495,6 +514,26 @@ export function renderGameplay(ctx, canvas) {
     drawDestinations(ctx);
     drawRheostatPoints(ctx);
     drawMovingObjects(ctx);
+
+    if (activeLevel.hasTides) {
+        const isFlood = tideDirection === 1;
+        const label = isFlood ? "TIDE: FLOOD →" : "TIDE: ← EBB";
+        ctx.save();
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.strokeStyle = isFlood ? "#22d3ee" : "#e879f9";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(canvas.width / 2 - 80, 96, 160, 28, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isFlood ? "#67e8f9" : "#f0abfc";
+        ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, canvas.width / 2, 110);
+        ctx.restore();
+    }
 
     if (activeLevel.id === 1) {
         ctx.save();
