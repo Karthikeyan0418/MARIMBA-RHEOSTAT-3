@@ -2,47 +2,208 @@ export const LEVELS = [
     {
         id: 1,
         name: "Level 1: First Resonance",
-        description: "Learn the basics of deploying units on the grid.",
+        description: "Guide resonance orbs along the main conveyor to the goal.",
         gridCols: 8,
         gridRows: 5,
         startingEnergy: 100,
-        targetScore: 50
+        targetScore: 50,
+        conveyorPaths: [
+            {
+                color: "#22d3ee",
+                speed: 95,
+                points: [
+                    { x: 110, y: 280 },
+                    { x: 420, y: 280 },
+                    { x: 420, y: 200 },
+                    { x: 820, y: 200 }
+                ]
+            }
+        ],
+        rheostatNodes: [
+            { x: 260, y: 280, label: "R1", accent: "#22d3ee" },
+            { x: 620, y: 200, label: "R2", accent: "#fbbf24" }
+        ],
+        destinations: [
+            { x: 840, y: 200, radius: 28, label: "GOAL" }
+        ],
+        obstacles: [
+            { x: 520, y: 290, width: 70, height: 44, label: "DAMPER" }
+        ]
     },
     {
         id: 2,
         name: "Level 2: Harmonic Split",
-        description: "Balance your energy across two lanes.",
+        description: "Balance energy across two parallel conveyor lanes.",
         gridCols: 9,
         gridRows: 5,
         startingEnergy: 120,
-        targetScore: 100
+        targetScore: 100,
+        conveyorPaths: [
+            {
+                color: "#22d3ee",
+                speed: 105,
+                points: [
+                    { x: 100, y: 180 },
+                    { x: 460, y: 180 },
+                    { x: 830, y: 180 }
+                ]
+            },
+            {
+                color: "#e879f9",
+                speed: 90,
+                points: [
+                    { x: 100, y: 360 },
+                    { x: 460, y: 360 },
+                    { x: 830, y: 360 }
+                ]
+            }
+        ],
+        rheostatNodes: [
+            { x: 280, y: 180, label: "R1", accent: "#22d3ee" },
+            { x: 640, y: 360, label: "R2", accent: "#e879f9" }
+        ],
+        destinations: [
+            { x: 845, y: 180, radius: 26, label: "GOAL A" },
+            { x: 845, y: 360, radius: 26, label: "GOAL B" }
+        ],
+        obstacles: [
+            { x: 430, y: 245, width: 90, height: 50, label: "DAMPER" }
+        ]
     },
     {
         id: 3,
         name: "Level 3: Tempo Shift",
-        description: "Adapt to faster waves and tighter resources.",
+        description: "Navigate winding paths around acoustic barriers.",
         gridCols: 10,
         gridRows: 6,
         startingEnergy: 140,
-        targetScore: 150
+        targetScore: 150,
+        conveyorPaths: [
+            {
+                color: "#fbbf24",
+                speed: 120,
+                points: [
+                    { x: 100, y: 160 },
+                    { x: 340, y: 160 },
+                    { x: 340, y: 380 },
+                    { x: 620, y: 380 },
+                    { x: 620, y: 220 },
+                    { x: 840, y: 220 }
+                ]
+            }
+        ],
+        rheostatNodes: [
+            { x: 340, y: 270, label: "R1", accent: "#fbbf24" },
+            { x: 620, y: 300, label: "R2", accent: "#22d3ee" },
+            { x: 740, y: 220, label: "R3", accent: "#e879f9" }
+        ],
+        destinations: [
+            { x: 850, y: 220, radius: 28, label: "GOAL" }
+        ],
+        obstacles: [
+            { x: 190, y: 250, width: 80, height: 60, label: "DAMPER" },
+            { x: 450, y: 200, width: 80, height: 60, label: "DAMPER" }
+        ]
     },
     {
         id: 4,
         name: "Level 4: Resistance",
-        description: "Hold the line against fortified opposition.",
+        description: "Hold the line against fortified acoustic dampers.",
         gridCols: 10,
         gridRows: 6,
         startingEnergy: 160,
-        targetScore: 220
+        targetScore: 220,
+        conveyorPaths: [
+            {
+                color: "#22d3ee",
+                speed: 125,
+                points: [
+                    { x: 100, y: 150 },
+                    { x: 520, y: 150 },
+                    { x: 520, y: 280 },
+                    { x: 840, y: 280 }
+                ]
+            },
+            {
+                color: "#e879f9",
+                speed: 115,
+                points: [
+                    { x: 100, y: 400 },
+                    { x: 360, y: 400 },
+                    { x: 360, y: 280 },
+                    { x: 840, y: 280 }
+                ]
+            }
+        ],
+        rheostatNodes: [
+            { x: 300, y: 150, label: "R1", accent: "#22d3ee" },
+            { x: 230, y: 400, label: "R2", accent: "#e879f9" },
+            { x: 680, y: 280, label: "R3", accent: "#fbbf24" }
+        ],
+        destinations: [
+            { x: 850, y: 280, radius: 30, label: "GOAL" }
+        ],
+        obstacles: [
+            { x: 190, y: 240, width: 75, height: 65, label: "DAMPER" },
+            { x: 580, y: 165, width: 75, height: 55, label: "DAMPER" },
+            { x: 580, y: 350, width: 75, height: 55, label: "DAMPER" }
+        ]
     },
     {
         id: 5,
         name: "Level 5: Grand Finale",
-        description: "Master the rheostat in the final showdown.",
+        description: "Master all three conveyor lines in the final amphitheater.",
         gridCols: 12,
         gridRows: 6,
         startingEnergy: 200,
-        targetScore: 300
+        targetScore: 300,
+        conveyorPaths: [
+            {
+                color: "#22d3ee",
+                speed: 135,
+                points: [
+                    { x: 95, y: 145 },
+                    { x: 460, y: 145 },
+                    { x: 460, y: 210 },
+                    { x: 840, y: 210 }
+                ]
+            },
+            {
+                color: "#fbbf24",
+                speed: 140,
+                points: [
+                    { x: 95, y: 280 },
+                    { x: 840, y: 280 }
+                ]
+            },
+            {
+                color: "#e879f9",
+                speed: 130,
+                points: [
+                    { x: 95, y: 415 },
+                    { x: 460, y: 415 },
+                    { x: 460, y: 350 },
+                    { x: 840, y: 350 }
+                ]
+            }
+        ],
+        rheostatNodes: [
+            { x: 260, y: 145, label: "R1", accent: "#22d3ee" },
+            { x: 460, y: 280, label: "R2", accent: "#fbbf24" },
+            { x: 260, y: 415, label: "R3", accent: "#e879f9" },
+            { x: 690, y: 280, label: "R4", accent: "#34d399" }
+        ],
+        destinations: [
+            { x: 850, y: 210, radius: 22, label: "G1" },
+            { x: 850, y: 280, radius: 22, label: "G2" },
+            { x: 850, y: 350, radius: 22, label: "G3" }
+        ],
+        obstacles: [
+            { x: 240, y: 205, width: 70, height: 42, label: "DAMPER" },
+            { x: 240, y: 320, width: 70, height: 42, label: "DAMPER" },
+            { x: 580, y: 145, width: 70, height: 42, label: "DAMPER" },
+            { x: 580, y: 375, width: 70, height: 42, label: "DAMPER" }
+        ]
     }
 ];
 
