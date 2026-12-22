@@ -37,8 +37,9 @@ canvas.addEventListener("click", (event) => {
 function gameLoop(timestamp) {
     const deltaTime = timestamp - lastTime;
     lastTime = timestamp;
+    const timeSeconds = timestamp * 0.001;
 
-    drawBackground(ctx, canvas);
+    drawBackground(ctx, canvas, timeSeconds);
 
     const state = stateManager.getState();
     if (state === GAME_STATES.PLAYING) {
