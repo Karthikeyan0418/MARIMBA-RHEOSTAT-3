@@ -2,10 +2,14 @@ import { GAME_STATES } from "./state.js";
 import { getLevel } from "./levels.js";
 import { drawButton, isPointInRect } from "./renderer.js";
 
+const SPEED_PRESETS = [50, 95, 140, 190];
+
 let activeLevel = null;
 let energy = 0;
 let score = 0;
 let animTime = 0;
+let pathSpeeds = [];
+let pathOffsets = [];
 let movingObjects = [];
 
 function getPauseButton(canvas) {
@@ -15,15 +19,13 @@ function getPauseButton(canvas) {
 function getPathLength(points) {
     let total = 0;
     for (let i = 1; i < points.length; i++) {
-        const dx = points[i].x - points[i - 1].x;
-        const dy = points[i].y - points[i - 1].y;
-        total += Math.hypot(dx, dy);
+        total += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
     }
     return total;
 }
 
 function getPointOnPath(points, distance) {
-    let remaining = distance;
+    let remaining = Math.max(0, distance);
     for (let i = 1; i < points.length; i++) {
         const p0 = points[i - 1];
         const p1 = points[i];
@@ -47,7 +49,10 @@ export function initLevel(levelIndex, stateManager) {
     score = 0;
     animTime = 0;
 
+    pathSpeeds = activeLevel.conveyorPaths.map((p) => p.speed);
+    pathOffsets = activeLevel.conveyorPaths.map(() => 0);
     movingObjects = [];
+
     activeLevel.conveyorPaths.forEach((path, pathIndex) => {
         const totalLength = getPathLength(path.points);
         for (let i = 0; i < 2; i++) {
@@ -55,7 +60,6 @@ export function initLevel(levelIndex, stateManager) {
                 pathIndex,
                 distance: (totalLength / 2) * i,
                 totalLength,
-                speed: path.speed,
                 color: path.color
             });
         }
@@ -69,10 +73,16 @@ export function updateGameplay(deltaTime) {
     const dt = Math.min(deltaTime, 100) * 0.001;
     animTime += dt;
 
+    for (let i = 0; i < pathOffsets.length; i++) {
+        pathOffsets[i] = (pathOffsets[i] + pathSpeeds[i] * dt * 0.5) % 24;
+    }
+
+    // Each object stays strictly on its assigned pathIndex
     for (const obj of movingObjects) {
-        obj.distance += obj.speed * dt;
+        const speed = pathSpeeds[obj.pathIndex] ?? 95;
+        obj.distance += speed * dt;
         if (obj.distance >= obj.totalLength) {
-            obj.distance -= obj.totalLength;
+            obj.distance = obj.distance % obj.totalLength;
         }
     }
 }
@@ -89,35 +99,77 @@ function drawPlayfieldFrame(ctx, canvas) {
     ctx.restore();
 }
 
+function drawDirectionArrow(ctx, x, y, angle, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-5, -5);
+    ctx.lineTo(4, 0);
+    ctx.lineTo(-5, 5);
+    ctx.stroke();
+    ctx.restore();
+}
+
 function drawConveyorPaths(ctx) {
-    for (const path of activeLevel.conveyorPaths) {
+    activeLevel.conveyorPaths.forEach((path, pathIndex) => {
         const pts = path.points;
-        if (pts.length < 2) continue;
+        if (pts.length < 2) return;
+        const currentSpeed = pathSpeeds[pathIndex] ?? path.speed;
 
         ctx.save();
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
 
         // Outer track
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.92)";
         ctx.lineWidth = 22;
         ctx.beginPath();
         ctx.moveTo(pts[0].x, pts[0].y);
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
         ctx.stroke();
 
-        // Glowing inner rail
+        // Animated inner rail
         ctx.strokeStyle = path.color;
-        ctx.globalAlpha = 0.45;
+        ctx.globalAlpha = 0.5;
         ctx.lineWidth = 6;
         ctx.setLineDash([12, 12]);
-        ctx.lineDashOffset = -animTime * path.speed * 0.5;
+        ctx.lineDashOffset = -pathOffsets[pathIndex];
         ctx.beginPath();
         ctx.moveTo(pts[0].x, pts[0].y);
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
         ctx.stroke();
         ctx.restore();
-    }
+
+        // Directional movement indicators on each segment
+        for (let i = 1; i < pts.length; i++) {
+            const p0 = pts[i - 1];
+            const p1 = pts[i];
+            const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+            const midX = (p0.x + p1.x) / 2;
+            const midY = (p0.y + p1.y) / 2;
+            drawDirectionArrow(ctx, midX, midY, angle, path.color);
+        }
+
+        // Current speed badge near the start of the conveyor
+        ctx.save();
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.strokeStyle = path.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(pts[0].x - 28, pts[0].y - 32, 68, 20, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${currentSpeed} px/s`, pts[0].x + 6, pts[0].y - 22);
+        ctx.restore();
+    });
 }
 
 function drawObstacles(ctx) {
@@ -143,6 +195,9 @@ function drawObstacles(ctx) {
 function drawRheostatPoints(ctx) {
     for (let i = 0; i < activeLevel.rheostatNodes.length; i++) {
         const node = activeLevel.rheostatNodes[i];
+        const speed = pathSpeeds[node.pathIndex] ?? 95;
+        const speedRatio = (speed - 50) / 140;
+
         ctx.save();
         ctx.shadowColor = node.accent;
         ctx.shadowBlur = 12;
@@ -154,11 +209,11 @@ function drawRheostatPoints(ctx) {
         ctx.fill();
         ctx.stroke();
 
-        // Rotating dial needle
-        const angle = animTime * 1.8 + i;
+        // Dial needle reflects current conveyor speed
+        const angle = -Math.PI * 0.75 + speedRatio * Math.PI * 1.5;
         ctx.shadowBlur = 0;
         ctx.strokeStyle = "#fbbf24";
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.moveTo(node.x, node.y);
         ctx.lineTo(node.x + Math.cos(angle) * 12, node.y + Math.sin(angle) * 12);
@@ -254,5 +309,18 @@ export function renderGameplay(ctx, canvas) {
 export function handleGameplayClick(x, y, canvas, stateManager) {
     if (isPointInRect(x, y, getPauseButton(canvas))) {
         stateManager.setState(GAME_STATES.PAUSED);
+        return;
+    }
+
+    if (!activeLevel) return;
+
+    // Click a rheostat node to cycle its linked conveyor's speed
+    for (const node of activeLevel.rheostatNodes) {
+        if (Math.hypot(x - node.x, y - node.y) <= 24) {
+            const current = pathSpeeds[node.pathIndex] ?? 95;
+            const nextIndex = (SPEED_PRESETS.indexOf(current) + 1) % SPEED_PRESETS.length;
+            pathSpeeds[node.pathIndex] = SPEED_PRESETS[nextIndex];
+            return;
+        }
     }
 }

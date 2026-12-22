@@ -20,8 +20,8 @@ export const LEVELS = [
             }
         ],
         rheostatNodes: [
-            { x: 260, y: 280, label: "R1", accent: "#22d3ee" },
-            { x: 620, y: 200, label: "R2", accent: "#fbbf24" }
+            { x: 260, y: 280, label: "R1", accent: "#22d3ee", pathIndex: 0 },
+            { x: 620, y: 200, label: "R2", accent: "#fbbf24", pathIndex: 0 }
         ],
         destinations: [
             { x: 840, y: 200, radius: 28, label: "GOAL" }
@@ -59,8 +59,8 @@ export const LEVELS = [
             }
         ],
         rheostatNodes: [
-            { x: 280, y: 180, label: "R1", accent: "#22d3ee" },
-            { x: 640, y: 360, label: "R2", accent: "#e879f9" }
+            { x: 280, y: 180, label: "R1", accent: "#22d3ee", pathIndex: 0 },
+            { x: 640, y: 360, label: "R2", accent: "#e879f9", pathIndex: 1 }
         ],
         destinations: [
             { x: 845, y: 180, radius: 26, label: "GOAL A" },
@@ -93,9 +93,9 @@ export const LEVELS = [
             }
         ],
         rheostatNodes: [
-            { x: 340, y: 270, label: "R1", accent: "#fbbf24" },
-            { x: 620, y: 300, label: "R2", accent: "#22d3ee" },
-            { x: 740, y: 220, label: "R3", accent: "#e879f9" }
+            { x: 340, y: 270, label: "R1", accent: "#fbbf24", pathIndex: 0 },
+            { x: 620, y: 300, label: "R2", accent: "#22d3ee", pathIndex: 0 },
+            { x: 740, y: 220, label: "R3", accent: "#e879f9", pathIndex: 0 }
         ],
         destinations: [
             { x: 850, y: 220, radius: 28, label: "GOAL" }
@@ -136,9 +136,9 @@ export const LEVELS = [
             }
         ],
         rheostatNodes: [
-            { x: 300, y: 150, label: "R1", accent: "#22d3ee" },
-            { x: 230, y: 400, label: "R2", accent: "#e879f9" },
-            { x: 680, y: 280, label: "R3", accent: "#fbbf24" }
+            { x: 300, y: 150, label: "R1", accent: "#22d3ee", pathIndex: 0 },
+            { x: 230, y: 400, label: "R2", accent: "#e879f9", pathIndex: 1 },
+            { x: 680, y: 280, label: "R3", accent: "#fbbf24", pathIndex: 0 }
         ],
         destinations: [
             { x: 850, y: 280, radius: 30, label: "GOAL" }
@@ -188,10 +188,10 @@ export const LEVELS = [
             }
         ],
         rheostatNodes: [
-            { x: 260, y: 145, label: "R1", accent: "#22d3ee" },
-            { x: 460, y: 280, label: "R2", accent: "#fbbf24" },
-            { x: 260, y: 415, label: "R3", accent: "#e879f9" },
-            { x: 690, y: 280, label: "R4", accent: "#34d399" }
+            { x: 260, y: 145, label: "R1", accent: "#22d3ee", pathIndex: 0 },
+            { x: 460, y: 280, label: "R2", accent: "#fbbf24", pathIndex: 1 },
+            { x: 260, y: 415, label: "R3", accent: "#e879f9", pathIndex: 2 },
+            { x: 690, y: 280, label: "R4", accent: "#34d399", pathIndex: 1 }
         ],
         destinations: [
             { x: 850, y: 210, radius: 22, label: "G1" },
