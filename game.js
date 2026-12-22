@@ -6,7 +6,16 @@ import {
     handleMenuMouseMove,
     handleMenuMouseDown
 } from "./js/menu.js";
-import { initLevel, updateGameplay, renderGameplay, handleGameplayClick } from "./js/gameplay.js";
+import {
+    initLevel,
+    updateGameplay,
+    renderGameplay,
+    handleGameplayClick,
+    handleGameplayMouseDown,
+    handleGameplayMouseMove,
+    handleGameplayMouseUp,
+    handleGameplayKeyDown
+} from "./js/gameplay.js";
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -31,14 +40,28 @@ function startLevel(levelIndex) {
 canvas.addEventListener("mousemove", (event) => {
     const { x, y } = getCanvasCoordinates(event);
     handleMenuMouseMove(x, y);
+    if (stateManager.getState() === GAME_STATES.PLAYING) {
+        handleGameplayMouseMove(x, y);
+    }
 });
 
-canvas.addEventListener("mousedown", () => {
+canvas.addEventListener("mousedown", (event) => {
+    const { x, y } = getCanvasCoordinates(event);
     handleMenuMouseDown(true);
+    if (stateManager.getState() === GAME_STATES.PLAYING) {
+        handleGameplayMouseDown(x, y);
+    }
 });
 
 window.addEventListener("mouseup", () => {
     handleMenuMouseDown(false);
+    handleGameplayMouseUp();
+});
+
+window.addEventListener("keydown", (event) => {
+    if (stateManager.getState() === GAME_STATES.PLAYING) {
+        handleGameplayKeyDown(event);
+    }
 });
 
 canvas.addEventListener("click", (event) => {

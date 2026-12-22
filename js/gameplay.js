@@ -2,18 +2,31 @@ import { GAME_STATES } from "./state.js";
 import { getLevel } from "./levels.js";
 import { drawButton, isPointInRect } from "./renderer.js";
 
-const SPEED_PRESETS = [50, 95, 140, 190];
-
 let activeLevel = null;
 let energy = 0;
 let score = 0;
 let animTime = 0;
 let pathSpeeds = [];
 let pathOffsets = [];
+let nodeResistances = [];
+let selectedNodeIndex = 0;
+let draggingNodeIndex = -1;
+let dragStartY = 0;
+let dragStartResistance = 50;
+let pulseEffects = [];
 let movingObjects = [];
 
 function getPauseButton(canvas) {
     return { x: canvas.width - 120, y: 15, width: 100, height: 34 };
+}
+
+function resistanceToSpeed(resistance) {
+    const clamped = Math.max(0, Math.min(100, resistance));
+    return Math.round(200 - clamped * 1.5);
+}
+
+function speedToResistance(speed) {
+    return Math.max(0, Math.min(100, Math.round((200 - speed) / 1.5)));
 }
 
 function getPathLength(points) {
@@ -42,17 +55,44 @@ function getPointOnPath(points, distance) {
     return points[0];
 }
 
+function spawnRheostatPulse(node) {
+    pulseEffects.push({
+        x: node.x,
+        y: node.y,
+        color: node.accent,
+        age: 0,
+        duration: 0.45
+    });
+}
+
+function setNodeResistance(nodeIndex, newResistance) {
+    if (!activeLevel || nodeIndex < 0 || nodeIndex >= activeLevel.rheostatNodes.length) return;
+    const clamped = Math.max(0, Math.min(100, Math.round(newResistance)));
+    if (nodeResistances[nodeIndex] === clamped) return;
+
+    nodeResistances[nodeIndex] = clamped;
+    const node = activeLevel.rheostatNodes[nodeIndex];
+    pathSpeeds[node.pathIndex] = resistanceToSpeed(clamped);
+    spawnRheostatPulse(node);
+}
+
 export function initLevel(levelIndex, stateManager) {
     stateManager.setLevelIndex(levelIndex);
     activeLevel = getLevel(levelIndex);
     energy = activeLevel.startingEnergy;
     score = 0;
     animTime = 0;
+    selectedNodeIndex = 0;
+    draggingNodeIndex = -1;
+    pulseEffects = [];
 
     pathSpeeds = activeLevel.conveyorPaths.map((p) => p.speed);
     pathOffsets = activeLevel.conveyorPaths.map(() => 0);
-    movingObjects = [];
+    nodeResistances = activeLevel.rheostatNodes.map((n) =>
+        speedToResistance(pathSpeeds[n.pathIndex] ?? 95)
+    );
 
+    movingObjects = [];
     activeLevel.conveyorPaths.forEach((path, pathIndex) => {
         const totalLength = getPathLength(path.points);
         for (let i = 0; i < 2; i++) {
@@ -77,7 +117,6 @@ export function updateGameplay(deltaTime) {
         pathOffsets[i] = (pathOffsets[i] + pathSpeeds[i] * dt * 0.5) % 24;
     }
 
-    // Each object stays strictly on its assigned pathIndex
     for (const obj of movingObjects) {
         const speed = pathSpeeds[obj.pathIndex] ?? 95;
         obj.distance += speed * dt;
@@ -85,6 +124,11 @@ export function updateGameplay(deltaTime) {
             obj.distance = obj.distance % obj.totalLength;
         }
     }
+
+    pulseEffects = pulseEffects.filter((p) => {
+        p.age += dt;
+        return p.age < p.duration;
+    });
 }
 
 function drawPlayfieldFrame(ctx, canvas) {
@@ -123,7 +167,6 @@ function drawConveyorPaths(ctx) {
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
 
-        // Outer track
         ctx.strokeStyle = "rgba(15, 23, 42, 0.92)";
         ctx.lineWidth = 22;
         ctx.beginPath();
@@ -131,7 +174,6 @@ function drawConveyorPaths(ctx) {
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
         ctx.stroke();
 
-        // Animated inner rail
         ctx.strokeStyle = path.color;
         ctx.globalAlpha = 0.5;
         ctx.lineWidth = 6;
@@ -143,17 +185,13 @@ function drawConveyorPaths(ctx) {
         ctx.stroke();
         ctx.restore();
 
-        // Directional movement indicators on each segment
         for (let i = 1; i < pts.length; i++) {
             const p0 = pts[i - 1];
             const p1 = pts[i];
             const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
-            const midX = (p0.x + p1.x) / 2;
-            const midY = (p0.y + p1.y) / 2;
-            drawDirectionArrow(ctx, midX, midY, angle, path.color);
+            drawDirectionArrow(ctx, (p0.x + p1.x) / 2, (p0.y + p1.y) / 2, angle, path.color);
         }
 
-        // Current speed badge near the start of the conveyor
         ctx.save();
         ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
         ctx.strokeStyle = path.color;
@@ -195,12 +233,22 @@ function drawObstacles(ctx) {
 function drawRheostatPoints(ctx) {
     for (let i = 0; i < activeLevel.rheostatNodes.length; i++) {
         const node = activeLevel.rheostatNodes[i];
+        const resistance = nodeResistances[i] ?? 50;
         const speed = pathSpeeds[node.pathIndex] ?? 95;
-        const speedRatio = (speed - 50) / 140;
+        const speedRatio = (speed - 50) / 150;
+        const isSelected = i === selectedNodeIndex;
 
         ctx.save();
+        if (isSelected) {
+            ctx.strokeStyle = "#fbbf24";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, 24, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
         ctx.shadowColor = node.accent;
-        ctx.shadowBlur = 12;
+        ctx.shadowBlur = isSelected ? 18 : 12;
         ctx.fillStyle = "#161230";
         ctx.strokeStyle = node.accent;
         ctx.lineWidth = 2.5;
@@ -209,7 +257,6 @@ function drawRheostatPoints(ctx) {
         ctx.fill();
         ctx.stroke();
 
-        // Dial needle reflects current conveyor speed
         const angle = -Math.PI * 0.75 + speedRatio * Math.PI * 1.5;
         ctx.shadowBlur = 0;
         ctx.strokeStyle = "#fbbf24";
@@ -222,7 +269,19 @@ function drawRheostatPoints(ctx) {
         ctx.fillStyle = "#f8fafc";
         ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(node.label, node.x, node.y - 26);
+        ctx.fillText(`${node.label}: ${resistance}Ω`, node.x, node.y - 28);
+        ctx.restore();
+    }
+
+    for (const pulse of pulseEffects) {
+        const t = pulse.age / pulse.duration;
+        ctx.save();
+        ctx.strokeStyle = pulse.color;
+        ctx.globalAlpha = 1 - t;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(pulse.x, pulse.y, 18 + t * 24, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.restore();
     }
 }
@@ -274,7 +333,6 @@ function drawMovingObjects(ctx) {
 export function renderGameplay(ctx, canvas) {
     if (!activeLevel) return;
 
-    // Top HUD bar
     ctx.save();
     ctx.fillStyle = "rgba(12, 10, 29, 0.88)";
     ctx.fillRect(0, 0, canvas.width, 64);
@@ -306,21 +364,55 @@ export function renderGameplay(ctx, canvas) {
     drawMovingObjects(ctx);
 }
 
-export function handleGameplayClick(x, y, canvas, stateManager) {
-    if (isPointInRect(x, y, getPauseButton(canvas))) {
-        stateManager.setState(GAME_STATES.PAUSED);
+export function handleGameplayMouseDown(x, y) {
+    if (!activeLevel) return;
+    for (let i = 0; i < activeLevel.rheostatNodes.length; i++) {
+        const node = activeLevel.rheostatNodes[i];
+        if (Math.hypot(x - node.x, y - node.y) <= 24) {
+            selectedNodeIndex = i;
+            draggingNodeIndex = i;
+            dragStartY = y;
+            dragStartResistance = nodeResistances[i] ?? 50;
+            return;
+        }
+    }
+}
+
+export function handleGameplayMouseMove(_x, y) {
+    if (draggingNodeIndex < 0) return;
+    const deltaY = y - dragStartY;
+    setNodeResistance(draggingNodeIndex, dragStartResistance + deltaY * 0.6);
+}
+
+export function handleGameplayMouseUp() {
+    draggingNodeIndex = -1;
+}
+
+export function handleGameplayKeyDown(event) {
+    if (!activeLevel || activeLevel.rheostatNodes.length === 0) return;
+
+    if (event.key === "Tab") {
+        event.preventDefault();
+        selectedNodeIndex = (selectedNodeIndex + 1) % activeLevel.rheostatNodes.length;
         return;
     }
 
-    if (!activeLevel) return;
+    const num = parseInt(event.key, 10);
+    if (num >= 1 && num <= activeLevel.rheostatNodes.length) {
+        selectedNodeIndex = num - 1;
+        return;
+    }
 
-    // Click a rheostat node to cycle its linked conveyor's speed
-    for (const node of activeLevel.rheostatNodes) {
-        if (Math.hypot(x - node.x, y - node.y) <= 24) {
-            const current = pathSpeeds[node.pathIndex] ?? 95;
-            const nextIndex = (SPEED_PRESETS.indexOf(current) + 1) % SPEED_PRESETS.length;
-            pathSpeeds[node.pathIndex] = SPEED_PRESETS[nextIndex];
-            return;
-        }
+    const current = nodeResistances[selectedNodeIndex] ?? 50;
+    if (event.key === "ArrowUp" || event.key === "ArrowRight" || event.key === "+" || event.key === "w") {
+        setNodeResistance(selectedNodeIndex, current - 5);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowLeft" || event.key === "-" || event.key === "s") {
+        setNodeResistance(selectedNodeIndex, current + 5);
+    }
+}
+
+export function handleGameplayClick(x, y, canvas, stateManager) {
+    if (isPointInRect(x, y, getPauseButton(canvas))) {
+        stateManager.setState(GAME_STATES.PAUSED);
     }
 }
