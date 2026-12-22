@@ -35,7 +35,9 @@ let deliveredCount = 0;
 let animTime = 0;
 let spawnTimer = 0;
 let tideTimer = 0;
-let tideDirection = 1; // 1 = FLOOD (forward), -1 = EBB (reverse)
+let tideDirection = 1; // Smoothly interpolated between -1 and 1
+let targetTideDirection = 1; // 1 = FLOOD (forward), -1 = EBB (reverse)
+let tideGraceTimer = 0;
 let pathSpeeds = [];
 let pathOffsets = [];
 let nodeResistances = [];
@@ -116,6 +118,8 @@ export function initLevel(levelIndex, stateManager) {
     spawnTimer = 0;
     tideTimer = 0;
     tideDirection = 1;
+    targetTideDirection = 1;
+    tideGraceTimer = 0;
     selectedNodeIndex = 0;
     draggingNodeIndex = -1;
     pulseEffects = [];
@@ -167,8 +171,19 @@ export function updateGameplay(deltaTime, stateManager) {
         const interval = activeLevel.tideInterval || 6;
         if (tideTimer >= interval) {
             tideTimer -= interval;
-            tideDirection *= -1;
-            playTone(tideDirection === 1 ? 440 : 330, 0.2, "sine", 0.08);
+            targetTideDirection *= -1;
+            tideGraceTimer = 0.45;
+            playTone(targetTideDirection === 1 ? 440 : 330, 0.2, "sine", 0.08);
+        }
+        // Smoothly transition tideDirection toward targetTideDirection
+        const step = dt * 3.0;
+        if (tideDirection < targetTideDirection) {
+            tideDirection = Math.min(targetTideDirection, tideDirection + step);
+        } else if (tideDirection > targetTideDirection) {
+            tideDirection = Math.max(targetTideDirection, tideDirection - step);
+        }
+        if (tideGraceTimer > 0) {
+            tideGraceTimer = Math.max(0, tideGraceTimer - dt);
         }
     }
 
@@ -203,24 +218,26 @@ export function updateGameplay(deltaTime, stateManager) {
         const pos = getPointOnPath(path.points, obj.distance);
 
         // Accurate circle-vs-rectangle collision detection against active obstacles
-        for (const obs of activeLevel.obstacles) {
-            const { isActive } = getObstacleState(obs);
-            if (!isActive) continue;
-            const closestX = Math.max(obs.x, Math.min(pos.x, obs.x + obs.width));
-            const closestY = Math.max(obs.y, Math.min(pos.y, obs.y + obs.height));
-            if (Math.hypot(pos.x - closestX, pos.y - closestY) <= 8) {
-                playTone(140, 0.35, "sawtooth", 0.16);
-                pulseEffects.push({
-                    x: pos.x,
-                    y: pos.y,
-                    color: "#fb7185",
-                    age: 0,
-                    duration: 0.5
-                });
-                if (stateManager) {
-                    stateManager.setState(GAME_STATES.GAME_OVER);
+        if (tideGraceTimer <= 0) {
+            for (const obs of activeLevel.obstacles) {
+                const { isActive } = getObstacleState(obs);
+                if (!isActive) continue;
+                const closestX = Math.max(obs.x, Math.min(pos.x, obs.x + obs.width));
+                const closestY = Math.max(obs.y, Math.min(pos.y, obs.y + obs.height));
+                if (Math.hypot(pos.x - closestX, pos.y - closestY) <= 8) {
+                    playTone(140, 0.35, "sawtooth", 0.16);
+                    pulseEffects.push({
+                        x: pos.x,
+                        y: pos.y,
+                        color: "#fb7185",
+                        age: 0,
+                        duration: 0.5
+                    });
+                    if (stateManager) {
+                        stateManager.setState(GAME_STATES.GAME_OVER);
+                    }
+                    return;
                 }
-                return;
             }
         }
 
@@ -543,22 +560,34 @@ export function renderGameplay(ctx, canvas) {
     drawMovingObjects(ctx);
 
     if (activeLevel.hasTides) {
-        const isFlood = tideDirection === 1;
-        const label = isFlood ? "TIDE: FLOOD →" : "TIDE: ← EBB";
+        const isFlood = targetTideDirection === 1;
+        const interval = activeLevel.tideInterval || 6;
+        const remaining = Math.max(0, interval - tideTimer);
+        const progress = Math.min(1, tideTimer / interval);
+        const label = isFlood
+            ? `TIDE: FLOOD → (${remaining.toFixed(1)}s)`
+            : `TIDE: ← EBB (${remaining.toFixed(1)}s)`;
+
         ctx.save();
         ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
         ctx.strokeStyle = isFlood ? "#22d3ee" : "#e879f9";
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(canvas.width / 2 - 80, 96, 160, 28, 8);
+        ctx.roundRect(canvas.width / 2 - 105, 94, 210, 32, 8);
         ctx.fill();
         ctx.stroke();
 
+        // Countdown progress bar
+        ctx.fillStyle = isFlood ? "rgba(34, 211, 238, 0.25)" : "rgba(232, 121, 249, 0.25)";
+        ctx.beginPath();
+        ctx.roundRect(canvas.width / 2 - 101, 118, 202 * (1 - progress), 4, 2);
+        ctx.fill();
+
         ctx.fillStyle = isFlood ? "#67e8f9" : "#f0abfc";
-        ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
+        ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(label, canvas.width / 2, 110);
+        ctx.fillText(label, canvas.width / 2, 107);
         ctx.restore();
     }
 
