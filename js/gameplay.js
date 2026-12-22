@@ -1,6 +1,32 @@
 import { GAME_STATES } from "./state.js";
 import { getLevel } from "./levels.js";
 import { drawButton, isPointInRect } from "./renderer.js";
+import { gameSettings } from "./menu.js";
+
+let audioCtx = null;
+
+function playTone(freq, duration, type = "sine", volume = 0.12) {
+    if (!gameSettings.soundEffects) return;
+    try {
+        if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+        }
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    } catch {
+        // Ignore audio errors if blocked by browser autoplay policy
+    }
+}
 
 let activeLevel = null;
 let energy = 0;
@@ -111,7 +137,11 @@ export function initLevel(levelIndex, stateManager) {
     stateManager.setState(GAME_STATES.PLAYING);
 }
 
-export function updateGameplay(deltaTime) {
+export function getScoreSummary() {
+    return { score, deliveredCount };
+}
+
+export function updateGameplay(deltaTime, stateManager) {
     if (!activeLevel) return;
     const dt = Math.min(deltaTime, 100) * 0.001;
     animTime += dt;
@@ -140,8 +170,30 @@ export function updateGameplay(deltaTime) {
         obj.spawnAge = Math.min(0.3, (obj.spawnAge ?? 0.3) + dt);
         obj.distance += speed * dt;
 
+        const path = activeLevel.conveyorPaths[obj.pathIndex];
+        const pos = getPointOnPath(path.points, obj.distance);
+
+        // Accurate circle-vs-rectangle collision detection against obstacles
+        for (const obs of activeLevel.obstacles) {
+            const closestX = Math.max(obs.x, Math.min(pos.x, obs.x + obs.width));
+            const closestY = Math.max(obs.y, Math.min(pos.y, obs.y + obs.height));
+            if (Math.hypot(pos.x - closestX, pos.y - closestY) <= 8) {
+                playTone(140, 0.35, "sawtooth", 0.16);
+                pulseEffects.push({
+                    x: pos.x,
+                    y: pos.y,
+                    color: "#fb7185",
+                    age: 0,
+                    duration: 0.5
+                });
+                if (stateManager) {
+                    stateManager.setState(GAME_STATES.GAME_OVER);
+                }
+                return;
+            }
+        }
+
         if (obj.distance >= obj.totalLength) {
-            const path = activeLevel.conveyorPaths[obj.pathIndex];
             const endPos = path.points[path.points.length - 1];
             const deliveredDest = activeLevel.destinations.find(
                 (d) => Math.hypot(endPos.x - d.x, endPos.y - d.y) <= d.radius + 16
@@ -150,6 +202,7 @@ export function updateGameplay(deltaTime) {
             if (deliveredDest) {
                 deliveredCount += 1;
                 score += 10;
+                playTone(587.33, 0.18, "triangle", 0.1);
                 pulseEffects.push({
                     x: deliveredDest.x,
                     y: deliveredDest.y,
@@ -157,7 +210,6 @@ export function updateGameplay(deltaTime) {
                     age: 0,
                     duration: 0.45
                 });
-                // Respawn cleanly at the start of the same path
                 obj.distance = 0;
                 obj.spawnAge = 0;
                 nextObjects.push(obj);
@@ -258,20 +310,44 @@ function drawConveyorPaths(ctx) {
 
 function drawObstacles(ctx) {
     for (const obs of activeLevel.obstacles) {
+        // Check if any moving object is approaching this obstacle
+        let isNearDanger = false;
+        for (const obj of movingObjects) {
+            const path = activeLevel.conveyorPaths[obj.pathIndex];
+            const pos = getPointOnPath(path.points, obj.distance);
+            const closestX = Math.max(obs.x, Math.min(pos.x, obs.x + obs.width));
+            const closestY = Math.max(obs.y, Math.min(pos.y, obs.y + obs.height));
+            if (Math.hypot(pos.x - closestX, pos.y - closestY) <= 55) {
+                isNearDanger = true;
+                break;
+            }
+        }
+
         ctx.save();
+        if (isNearDanger) {
+            ctx.shadowColor = "#fbbf24";
+            ctx.shadowBlur = 14 + Math.sin(animTime * 12) * 6;
+        }
         ctx.fillStyle = "rgba(127, 29, 29, 0.65)";
-        ctx.strokeStyle = "#fb7185";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = isNearDanger ? "#fbbf24" : "#fb7185";
+        ctx.lineWidth = isNearDanger ? 3 : 2;
         ctx.beginPath();
         ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 8);
         ctx.fill();
         ctx.stroke();
 
+        ctx.shadowBlur = 0;
         ctx.fillStyle = "#fecdd3";
         ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(obs.label, obs.x + obs.width / 2, obs.y + obs.height / 2);
+
+        if (isNearDanger) {
+            ctx.fillStyle = "#fbbf24";
+            ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText("WARNING!", obs.x + obs.width / 2, obs.y - 10);
+        }
         ctx.restore();
     }
 }

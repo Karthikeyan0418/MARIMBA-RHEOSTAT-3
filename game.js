@@ -84,9 +84,9 @@ function gameLoop(timestamp) {
 
     const state = stateManager.getState();
     if (state === GAME_STATES.PLAYING) {
-        updateGameplay(deltaTime);
+        updateGameplay(deltaTime, stateManager);
         renderGameplay(ctx, canvas);
-    } else if (state === GAME_STATES.PAUSED) {
+    } else if (state === GAME_STATES.PAUSED || state === GAME_STATES.GAME_OVER) {
         renderGameplay(ctx, canvas);
         renderMenu(ctx, canvas, stateManager, timeSeconds);
     } else {

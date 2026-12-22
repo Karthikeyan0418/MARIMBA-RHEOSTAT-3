@@ -1,6 +1,7 @@
 import { GAME_STATES } from "./state.js";
 import { LEVELS } from "./levels.js";
 import { drawTitle, drawButton, isPointInRect } from "./renderer.js";
+import { getScoreSummary } from "./gameplay.js";
 
 let mouseX = -1;
 let mouseY = -1;
@@ -224,6 +225,42 @@ export function renderMenu(ctx, canvas, stateManager, time = 0) {
 
         drawPanelHeader(ctx, canvas, "Game Paused");
         getPauseButtons(canvas).forEach((btn) => drawInteractiveButton(ctx, btn));
+        return;
+    }
+
+    if (state === GAME_STATES.GAME_OVER) {
+        const { score, deliveredCount } = getScoreSummary();
+        ctx.save();
+        ctx.fillStyle = "rgba(24, 10, 18, 0.85)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+
+        drawPanelHeader(ctx, canvas, "Collision Detected - Game Over");
+
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#fbbf24";
+        ctx.font = "bold 22px system-ui, -apple-system, sans-serif";
+        ctx.fillText(`Final Score: ${score}`, canvas.width / 2, canvas.height / 2 - 55);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "16px system-ui, -apple-system, sans-serif";
+        ctx.fillText(`Objects Delivered: ${deliveredCount}`, canvas.width / 2, canvas.height / 2 - 22);
+        ctx.restore();
+
+        const btnWidth = 220;
+        const btnHeight = 44;
+        const centerX = canvas.width / 2 - btnWidth / 2;
+        drawInteractiveButton(ctx, {
+            id: "restart",
+            label: "Restart Level",
+            isHighlighted: true,
+            rect: { x: centerX, y: canvas.height / 2 + 10, width: btnWidth, height: btnHeight }
+        });
+        drawInteractiveButton(ctx, {
+            id: "menu",
+            label: "Main Menu",
+            rect: { x: centerX, y: canvas.height / 2 + 68, width: btnWidth, height: btnHeight }
+        });
     }
 }
 
@@ -287,6 +324,21 @@ export function handleMenuClick(x, y, canvas, stateManager, onStartLevel) {
                 else if (btn.id === "menu") stateManager.setState(GAME_STATES.MENU);
                 return;
             }
+        }
+        return;
+    }
+
+    if (state === GAME_STATES.GAME_OVER) {
+        const btnWidth = 220;
+        const btnHeight = 44;
+        const centerX = canvas.width / 2 - btnWidth / 2;
+        const restartRect = { x: centerX, y: canvas.height / 2 + 10, width: btnWidth, height: btnHeight };
+        const menuRect = { x: centerX, y: canvas.height / 2 + 68, width: btnWidth, height: btnHeight };
+
+        if (isPointInRect(x, y, restartRect)) {
+            onStartLevel(stateManager.getLevelIndex());
+        } else if (isPointInRect(x, y, menuRect)) {
+            stateManager.setState(GAME_STATES.MENU);
         }
     }
 }
