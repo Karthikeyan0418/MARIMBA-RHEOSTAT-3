@@ -270,9 +270,27 @@ export function renderMenu(ctx, canvas, stateManager, time = 0) {
         ctx.save();
         ctx.fillStyle = "rgba(10, 24, 20, 0.85)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Celebratory resonance particles for final victory
+        if (!hasNext) {
+            const colors = ["#22d3ee", "#fbbf24", "#e879f9", "#34d399"];
+            for (let i = 0; i < 18; i++) {
+                const px = ((i * 97 + time * 40) % (canvas.width - 80)) + 40;
+                const py = ((i * 53 + Math.sin(time * 2 + i) * 40) % (canvas.height - 80)) + 40;
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.globalAlpha = 0.65;
+                ctx.beginPath();
+                ctx.arc(px, py, 4 + (i % 3), 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
         ctx.restore();
 
-        drawPanelHeader(ctx, canvas, "Level Complete!");
+        drawPanelHeader(
+            ctx,
+            canvas,
+            hasNext ? "Level Complete!" : "GRAND AMPHITHEATER CONQUERED!"
+        );
 
         ctx.save();
         ctx.textAlign = "center";

@@ -214,12 +214,14 @@ export const LEVELS = [
     },
     {
         id: 5,
-        name: "Level 5: Grand Finale",
-        description: "Master all three conveyor lines in the final amphitheater.",
+        name: "Level 5: GRAND AMPHITHEATER",
+        description: "Master all three conveyor networks, rapid tides, and active dampeners!",
         gridCols: 12,
         gridRows: 6,
         startingEnergy: 200,
         targetScore: 300,
+        hasTides: true,
+        tideInterval: 3.5,
         conveyorPaths: [
             {
                 color: "#22d3ee",
@@ -264,8 +266,28 @@ export const LEVELS = [
         obstacles: [
             { x: 240, y: 205, width: 70, height: 42, label: "DAMPER" },
             { x: 240, y: 320, width: 70, height: 42, label: "DAMPER" },
-            { x: 580, y: 145, width: 70, height: 42, label: "DAMPER" },
-            { x: 580, y: 375, width: 70, height: 42, label: "DAMPER" }
+            {
+                x: 430,
+                y: 165,
+                width: 60,
+                height: 36,
+                label: "ECHO 1",
+                cycleDuration: 4,
+                activeDuration: 1.5,
+                warningDuration: 1,
+                phaseOffset: 0
+            },
+            {
+                x: 430,
+                y: 360,
+                width: 60,
+                height: 36,
+                label: "ECHO 2",
+                cycleDuration: 4,
+                activeDuration: 1.5,
+                warningDuration: 1,
+                phaseOffset: 2
+            }
         ]
     }
 ];
