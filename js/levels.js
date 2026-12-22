@@ -74,8 +74,8 @@ export const LEVELS = [
     },
     {
         id: 3,
-        name: "Level 3: Tempo Shift",
-        description: "Navigate winding paths around acoustic barriers.",
+        name: "Level 3: ECHO DAMPENERS",
+        description: "Time your conveyor speeds to slip past pulsing acoustic dampeners!",
         gridCols: 10,
         gridRows: 6,
         startingEnergy: 140,
@@ -83,7 +83,7 @@ export const LEVELS = [
         conveyorPaths: [
             {
                 color: "#fbbf24",
-                speed: 120,
+                speed: 115,
                 points: [
                     { x: 100, y: 160 },
                     { x: 340, y: 160 },
@@ -92,19 +92,48 @@ export const LEVELS = [
                     { x: 620, y: 220 },
                     { x: 840, y: 220 }
                 ]
+            },
+            {
+                color: "#22d3ee",
+                speed: 105,
+                points: [
+                    { x: 100, y: 380 },
+                    { x: 340, y: 380 }
+                ]
             }
         ],
         rheostatNodes: [
-            { x: 340, y: 270, label: "R1", accent: "#fbbf24", pathIndex: 0 },
-            { x: 620, y: 300, label: "R2", accent: "#22d3ee", pathIndex: 0 },
-            { x: 740, y: 220, label: "R3", accent: "#e879f9", pathIndex: 0 }
+            { x: 220, y: 160, label: "R1", accent: "#fbbf24", pathIndex: 0 },
+            { x: 340, y: 270, label: "R2", accent: "#22d3ee", pathIndex: 0 },
+            { x: 620, y: 300, label: "R3", accent: "#e879f9", pathIndex: 0 },
+            { x: 220, y: 380, label: "R4", accent: "#34d399", pathIndex: 1 }
         ],
         destinations: [
             { x: 850, y: 220, radius: 28, label: "GOAL" }
         ],
         obstacles: [
-            { x: 190, y: 250, width: 80, height: 60, label: "DAMPER" },
-            { x: 450, y: 200, width: 80, height: 60, label: "DAMPER" }
+            {
+                x: 310,
+                y: 230,
+                width: 60,
+                height: 44,
+                label: "ECHO 1",
+                cycleDuration: 5,
+                activeDuration: 1.8,
+                warningDuration: 1.2,
+                phaseOffset: 0
+            },
+            {
+                x: 590,
+                y: 250,
+                width: 60,
+                height: 44,
+                label: "ECHO 2",
+                cycleDuration: 5,
+                activeDuration: 1.8,
+                warningDuration: 1.2,
+                phaseOffset: 2.5
+            }
         ]
     },
     {

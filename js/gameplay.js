@@ -141,6 +141,17 @@ export function initLevel(levelIndex, stateManager) {
     stateManager.setState(GAME_STATES.PLAYING);
 }
 
+function getObstacleState(obs) {
+    if (!obs.cycleDuration) {
+        return { isActive: true, isWarning: false };
+    }
+    const cyclePos = (animTime + (obs.phaseOffset || 0)) % obs.cycleDuration;
+    const isActive = cyclePos < obs.activeDuration;
+    const warningStart = obs.cycleDuration - (obs.warningDuration || 1.2);
+    const isWarning = !isActive && cyclePos >= warningStart;
+    return { isActive, isWarning };
+}
+
 export function getScoreSummary() {
     return { score, deliveredCount };
 }
@@ -191,8 +202,10 @@ export function updateGameplay(deltaTime, stateManager) {
         const path = activeLevel.conveyorPaths[obj.pathIndex];
         const pos = getPointOnPath(path.points, obj.distance);
 
-        // Accurate circle-vs-rectangle collision detection against obstacles
+        // Accurate circle-vs-rectangle collision detection against active obstacles
         for (const obs of activeLevel.obstacles) {
+            const { isActive } = getObstacleState(obs);
+            if (!isActive) continue;
             const closestX = Math.max(obs.x, Math.min(pos.x, obs.x + obs.width));
             const closestY = Math.max(obs.y, Math.min(pos.y, obs.y + obs.height));
             if (Math.hypot(pos.x - closestX, pos.y - closestY) <= 8) {
@@ -335,42 +348,56 @@ function drawConveyorPaths(ctx) {
 
 function drawObstacles(ctx) {
     for (const obs of activeLevel.obstacles) {
+        const { isActive, isWarning } = getObstacleState(obs);
+
         // Check if any moving object is approaching this obstacle
         let isNearDanger = false;
-        for (const obj of movingObjects) {
-            const path = activeLevel.conveyorPaths[obj.pathIndex];
-            const pos = getPointOnPath(path.points, obj.distance);
-            const closestX = Math.max(obs.x, Math.min(pos.x, obs.x + obs.width));
-            const closestY = Math.max(obs.y, Math.min(pos.y, obs.y + obs.height));
-            if (Math.hypot(pos.x - closestX, pos.y - closestY) <= 55) {
-                isNearDanger = true;
-                break;
+        if (isActive) {
+            for (const obj of movingObjects) {
+                const path = activeLevel.conveyorPaths[obj.pathIndex];
+                const pos = getPointOnPath(path.points, obj.distance);
+                const closestX = Math.max(obs.x, Math.min(pos.x, obs.x + obs.width));
+                const closestY = Math.max(obs.y, Math.min(pos.y, obs.y + obs.height));
+                if (Math.hypot(pos.x - closestX, pos.y - closestY) <= 55) {
+                    isNearDanger = true;
+                    break;
+                }
             }
         }
 
         ctx.save();
-        if (isNearDanger) {
+        if (isNearDanger || isWarning) {
             ctx.shadowColor = "#fbbf24";
             ctx.shadowBlur = 14 + Math.sin(animTime * 12) * 6;
         }
-        ctx.fillStyle = "rgba(127, 29, 29, 0.65)";
-        ctx.strokeStyle = isNearDanger ? "#fbbf24" : "#fb7185";
-        ctx.lineWidth = isNearDanger ? 3 : 2;
+        ctx.fillStyle = isActive
+            ? "rgba(127, 29, 29, 0.72)"
+            : isWarning
+                ? "rgba(120, 53, 15, 0.55)"
+                : "rgba(30, 41, 59, 0.4)";
+        ctx.strokeStyle = isNearDanger || isWarning
+            ? "#fbbf24"
+            : isActive
+                ? "#fb7185"
+                : "rgba(148, 163, 184, 0.4)";
+        ctx.lineWidth = isNearDanger || isWarning ? 3 : 2;
         ctx.beginPath();
         ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 8);
         ctx.fill();
         ctx.stroke();
 
         ctx.shadowBlur = 0;
-        ctx.fillStyle = "#fecdd3";
+        ctx.fillStyle = isActive ? "#fecdd3" : "#cbd5e1";
         ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(obs.label, obs.x + obs.width / 2, obs.y + obs.height / 2);
 
-        if (isNearDanger) {
+        if (isWarning) {
             ctx.fillStyle = "#fbbf24";
-            ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText("CHARGING!", obs.x + obs.width / 2, obs.y - 10);
+        } else if (isNearDanger) {
+            ctx.fillStyle = "#fbbf24";
             ctx.fillText("WARNING!", obs.x + obs.width / 2, obs.y - 10);
         }
         ctx.restore();
