@@ -2,6 +2,7 @@ import { GAME_STATES } from "./state.js";
 import { LEVELS } from "./levels.js";
 import { drawTitle, drawButton, isPointInRect } from "./renderer.js";
 import { getScoreSummary } from "./gameplay.js";
+import { getVolume, setVolume, getMuted, toggleMute } from "./audio.js";
 
 let mouseX = -1;
 let mouseY = -1;
@@ -73,26 +74,33 @@ function getBackButton(canvas) {
 
 function getSettingsButtons(canvas) {
     const btnWidth = 300;
-    const btnHeight = 44;
+    const btnHeight = 42;
     const centerX = canvas.width / 2 - btnWidth / 2;
+    const volPercent = Math.round(getVolume() * 100);
     return [
         {
-            id: "sfx",
-            label: `Sound Effects: ${gameSettings.soundEffects ? "ON" : "OFF"}`,
-            isHighlighted: gameSettings.soundEffects,
-            rect: { x: centerX, y: 180, width: btnWidth, height: btnHeight }
+            id: "mute",
+            label: `Audio: ${getMuted() ? "MUTED" : "ON"}`,
+            isHighlighted: !getMuted(),
+            rect: { x: centerX, y: 155, width: btnWidth, height: btnHeight }
+        },
+        {
+            id: "volume",
+            label: `Master Volume: ${volPercent}%`,
+            isHighlighted: volPercent > 0,
+            rect: { x: centerX, y: 210, width: btnWidth, height: btnHeight }
         },
         {
             id: "music",
             label: `Music: ${gameSettings.music ? "ON" : "OFF"}`,
             isHighlighted: gameSettings.music,
-            rect: { x: centerX, y: 240, width: btnWidth, height: btnHeight }
+            rect: { x: centerX, y: 265, width: btnWidth, height: btnHeight }
         },
         {
             id: "vfx",
             label: `Visual Effects: ${gameSettings.visualEffects ? "ON" : "OFF"}`,
             isHighlighted: gameSettings.visualEffects,
-            rect: { x: centerX, y: 300, width: btnWidth, height: btnHeight }
+            rect: { x: centerX, y: 320, width: btnWidth, height: btnHeight }
         }
     ];
 }
@@ -371,9 +379,19 @@ export function handleMenuClick(x, y, canvas, stateManager, onStartLevel) {
     if (state === GAME_STATES.SETTINGS) {
         for (const btn of getSettingsButtons(canvas)) {
             if (isPointInRect(x, y, btn.rect)) {
-                if (btn.id === "sfx") gameSettings.soundEffects = !gameSettings.soundEffects;
-                else if (btn.id === "music") gameSettings.music = !gameSettings.music;
-                else if (btn.id === "vfx") gameSettings.visualEffects = !gameSettings.visualEffects;
+                if (btn.id === "mute") {
+                    const muted = toggleMute();
+                    gameSettings.soundEffects = !muted;
+                } else if (btn.id === "volume") {
+                    const steps = [0, 0.25, 0.5, 0.75, 1];
+                    const cur = Math.round(getVolume() * 100) / 100;
+                    const idx = steps.findIndex((s) => Math.abs(s - cur) < 0.05);
+                    setVolume(steps[(idx + 1) % steps.length]);
+                } else if (btn.id === "music") {
+                    gameSettings.music = !gameSettings.music;
+                } else if (btn.id === "vfx") {
+                    gameSettings.visualEffects = !gameSettings.visualEffects;
+                }
                 return;
             }
         }

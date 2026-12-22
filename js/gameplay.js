@@ -1,32 +1,13 @@
 import { GAME_STATES } from "./state.js";
 import { getLevel } from "./levels.js";
 import { drawButton, isPointInRect } from "./renderer.js";
-import { gameSettings } from "./menu.js";
-
-let audioCtx = null;
-
-function playTone(freq, duration, type = "sine", volume = 0.12) {
-    if (!gameSettings.soundEffects) return;
-    try {
-        if (!audioCtx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (Ctx) audioCtx = new Ctx();
-        }
-        if (!audioCtx) return;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + duration);
-    } catch {
-        // Ignore audio errors if blocked by browser autoplay policy
-    }
-}
+import {
+    playRheostatSound,
+    playDeliverySound,
+    playCollisionSound,
+    playTideSound,
+    playVictorySound
+} from "./audio.js";
 
 let activeLevel = null;
 let energy = 0;
@@ -113,6 +94,7 @@ function setNodeResistance(nodeIndex, newResistance) {
     nodeResistances[nodeIndex] = clamped;
     const node = activeLevel.rheostatNodes[nodeIndex];
     pathSpeeds[node.pathIndex] = resistanceToSpeed(clamped);
+    playRheostatSound(clamped);
     spawnRheostatPulse(node);
 }
 
@@ -182,7 +164,7 @@ export function updateGameplay(deltaTime, stateManager) {
     }
 
     if (levelTimeRemaining <= 0 && stateManager) {
-        playTone(140, 0.35, "sawtooth", 0.16);
+        playCollisionSound();
         stateManager.setState(GAME_STATES.GAME_OVER);
         return;
     }
@@ -198,7 +180,7 @@ export function updateGameplay(deltaTime, stateManager) {
                 targetTideDirection === 1 ? "Tide Reversed: FLOOD →" : "Tide Reversed: ← EBB",
                 1.8
             );
-            playTone(targetTideDirection === 1 ? 440 : 330, 0.2, "sine", 0.08);
+            playTideSound(targetTideDirection === 1);
         }
         // Smoothly transition tideDirection toward targetTideDirection
         const step = dt * 3.0;
@@ -258,7 +240,7 @@ export function updateGameplay(deltaTime, stateManager) {
                 const closestX = Math.max(obs.x, Math.min(pos.x, obs.x + obs.width));
                 const closestY = Math.max(obs.y, Math.min(pos.y, obs.y + obs.height));
                 if (Math.hypot(pos.x - closestX, pos.y - closestY) <= 8) {
-                    playTone(140, 0.35, "sawtooth", 0.16);
+                    playCollisionSound();
                     pulseEffects.push({
                         x: pos.x,
                         y: pos.y,
@@ -284,7 +266,7 @@ export function updateGameplay(deltaTime, stateManager) {
                 deliveredCount += 1;
                 score += 10;
                 showHudMessage("Orb Delivered! +10", 1.2);
-                playTone(587.33, 0.18, "triangle", 0.1);
+                playDeliverySound();
                 pulseEffects.push({
                     x: deliveredDest.x,
                     y: deliveredDest.y,
@@ -297,7 +279,7 @@ export function updateGameplay(deltaTime, stateManager) {
                 nextObjects.push(obj);
 
                 if (score >= activeLevel.targetScore && stateManager) {
-                    playTone(783.99, 0.3, "triangle", 0.14);
+                    playVictorySound();
                     stateManager.setState(GAME_STATES.VICTORY);
                     return;
                 }
