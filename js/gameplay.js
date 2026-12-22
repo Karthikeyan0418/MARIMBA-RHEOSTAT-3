@@ -5,7 +5,9 @@ import { drawButton, isPointInRect } from "./renderer.js";
 let activeLevel = null;
 let energy = 0;
 let score = 0;
+let deliveredCount = 0;
 let animTime = 0;
+let spawnTimer = 0;
 let pathSpeeds = [];
 let pathOffsets = [];
 let nodeResistances = [];
@@ -81,7 +83,9 @@ export function initLevel(levelIndex, stateManager) {
     activeLevel = getLevel(levelIndex);
     energy = activeLevel.startingEnergy;
     score = 0;
+    deliveredCount = 0;
     animTime = 0;
+    spawnTimer = 0;
     selectedNodeIndex = 0;
     draggingNodeIndex = -1;
     pulseEffects = [];
@@ -95,14 +99,13 @@ export function initLevel(levelIndex, stateManager) {
     movingObjects = [];
     activeLevel.conveyorPaths.forEach((path, pathIndex) => {
         const totalLength = getPathLength(path.points);
-        for (let i = 0; i < 2; i++) {
-            movingObjects.push({
-                pathIndex,
-                distance: (totalLength / 2) * i,
-                totalLength,
-                color: path.color
-            });
-        }
+        movingObjects.push({
+            pathIndex,
+            distance: 0,
+            totalLength,
+            color: path.color,
+            spawnAge: 0
+        });
     });
 
     stateManager.setState(GAME_STATES.PLAYING);
@@ -112,18 +115,61 @@ export function updateGameplay(deltaTime) {
     if (!activeLevel) return;
     const dt = Math.min(deltaTime, 100) * 0.001;
     animTime += dt;
+    spawnTimer += dt;
+
+    if (spawnTimer >= 2.4 && movingObjects.length < activeLevel.conveyorPaths.length * 4) {
+        spawnTimer = 0;
+        activeLevel.conveyorPaths.forEach((path, pathIndex) => {
+            movingObjects.push({
+                pathIndex,
+                distance: 0,
+                totalLength: getPathLength(path.points),
+                color: path.color,
+                spawnAge: 0
+            });
+        });
+    }
 
     for (let i = 0; i < pathOffsets.length; i++) {
         pathOffsets[i] = (pathOffsets[i] + pathSpeeds[i] * dt * 0.5) % 24;
     }
 
+    const nextObjects = [];
     for (const obj of movingObjects) {
         const speed = pathSpeeds[obj.pathIndex] ?? 95;
+        obj.spawnAge = Math.min(0.3, (obj.spawnAge ?? 0.3) + dt);
         obj.distance += speed * dt;
+
         if (obj.distance >= obj.totalLength) {
-            obj.distance = obj.distance % obj.totalLength;
+            const path = activeLevel.conveyorPaths[obj.pathIndex];
+            const endPos = path.points[path.points.length - 1];
+            const deliveredDest = activeLevel.destinations.find(
+                (d) => Math.hypot(endPos.x - d.x, endPos.y - d.y) <= d.radius + 16
+            );
+
+            if (deliveredDest) {
+                deliveredCount += 1;
+                score += 10;
+                pulseEffects.push({
+                    x: deliveredDest.x,
+                    y: deliveredDest.y,
+                    color: "#34d399",
+                    age: 0,
+                    duration: 0.45
+                });
+                // Respawn cleanly at the start of the same path
+                obj.distance = 0;
+                obj.spawnAge = 0;
+                nextObjects.push(obj);
+            } else {
+                obj.distance = obj.distance % obj.totalLength;
+                nextObjects.push(obj);
+            }
+        } else {
+            nextObjects.push(obj);
         }
     }
+    movingObjects = nextObjects;
 
     pulseEffects = pulseEffects.filter((p) => {
         p.age += dt;
@@ -314,13 +360,14 @@ function drawMovingObjects(ctx) {
     for (const obj of movingObjects) {
         const path = activeLevel.conveyorPaths[obj.pathIndex];
         const pos = getPointOnPath(path.points, obj.distance);
+        const spawnScale = Math.min(1, (obj.spawnAge ?? 0.3) / 0.3);
 
         ctx.save();
         ctx.shadowColor = obj.color;
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = 14 * spawnScale;
         ctx.fillStyle = "#f8fafc";
         ctx.beginPath();
-        ctx.arc(pos.x, pos.y, 8, 0, Math.PI * 2);
+        ctx.arc(pos.x, pos.y, 8 * spawnScale, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.strokeStyle = obj.color;
@@ -351,7 +398,11 @@ export function renderGameplay(ctx, canvas) {
 
     ctx.fillStyle = "#fbbf24";
     ctx.font = "600 15px system-ui, -apple-system, sans-serif";
-    ctx.fillText(`Energy: ${energy}   |   Score: ${score} / ${activeLevel.targetScore}`, 320, 32);
+    ctx.fillText(
+        `Energy: ${energy}   |   Delivered: ${deliveredCount}   |   Score: ${score} / ${activeLevel.targetScore}`,
+        300,
+        32
+    );
     ctx.restore();
 
     drawButton(ctx, getPauseButton(canvas), "Pause");
