@@ -138,12 +138,14 @@ export const LEVELS = [
     },
     {
         id: 4,
-        name: "Level 4: Resistance",
-        description: "Hold the line against fortified acoustic dampers.",
+        name: "Level 4: TIDAL REVERSAL",
+        description: "Navigate frequent Flood & Ebb tides past static and timed dampeners!",
         gridCols: 10,
         gridRows: 6,
         startingEnergy: 160,
         targetScore: 220,
+        hasTides: true,
+        tideInterval: 4,
         conveyorPaths: [
             {
                 color: "#22d3ee",
@@ -156,11 +158,19 @@ export const LEVELS = [
                 ]
             },
             {
+                color: "#fbbf24",
+                speed: 110,
+                points: [
+                    { x: 100, y: 280 },
+                    { x: 840, y: 280 }
+                ]
+            },
+            {
                 color: "#e879f9",
                 speed: 115,
                 points: [
-                    { x: 100, y: 400 },
-                    { x: 360, y: 400 },
+                    { x: 100, y: 410 },
+                    { x: 360, y: 410 },
                     { x: 360, y: 280 },
                     { x: 840, y: 280 }
                 ]
@@ -168,16 +178,38 @@ export const LEVELS = [
         ],
         rheostatNodes: [
             { x: 300, y: 150, label: "R1", accent: "#22d3ee", pathIndex: 0 },
-            { x: 230, y: 400, label: "R2", accent: "#e879f9", pathIndex: 1 },
-            { x: 680, y: 280, label: "R3", accent: "#fbbf24", pathIndex: 0 }
+            { x: 230, y: 280, label: "R2", accent: "#fbbf24", pathIndex: 1 },
+            { x: 230, y: 410, label: "R3", accent: "#e879f9", pathIndex: 2 },
+            { x: 680, y: 280, label: "R4", accent: "#34d399", pathIndex: 1 }
         ],
         destinations: [
             { x: 850, y: 280, radius: 30, label: "GOAL" }
         ],
         obstacles: [
-            { x: 190, y: 240, width: 75, height: 65, label: "DAMPER" },
-            { x: 580, y: 165, width: 75, height: 55, label: "DAMPER" },
-            { x: 580, y: 350, width: 75, height: 55, label: "DAMPER" }
+            { x: 190, y: 195, width: 70, height: 48, label: "DAMPER" },
+            { x: 580, y: 165, width: 70, height: 48, label: "DAMPER" },
+            {
+                x: 490,
+                y: 205,
+                width: 60,
+                height: 44,
+                label: "ECHO 1",
+                cycleDuration: 4.5,
+                activeDuration: 1.6,
+                warningDuration: 1.1,
+                phaseOffset: 0
+            },
+            {
+                x: 330,
+                y: 325,
+                width: 60,
+                height: 44,
+                label: "ECHO 2",
+                cycleDuration: 4.5,
+                activeDuration: 1.6,
+                warningDuration: 1.1,
+                phaseOffset: 2.2
+            }
         ]
     },
     {
