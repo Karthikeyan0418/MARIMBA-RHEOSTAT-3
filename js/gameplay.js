@@ -200,13 +200,21 @@ export function updateGameplay(deltaTime, stateManager) {
         });
     }
 
+    let activeDampenerCount = 0;
+    for (const obs of activeLevel.obstacles) {
+        if (obs.cycleDuration && getObstacleState(obs).isActive) {
+            activeDampenerCount++;
+        }
+    }
+    const dampenerFactor = activeDampenerCount > 0 ? 0.72 : 1;
+
     for (let i = 0; i < pathOffsets.length; i++) {
-        pathOffsets[i] = (pathOffsets[i] + pathSpeeds[i] * tideDirection * dt * 0.5) % 24;
+        pathOffsets[i] = (pathOffsets[i] + pathSpeeds[i] * dampenerFactor * tideDirection * dt * 0.5) % 24;
     }
 
     const nextObjects = [];
     for (const obj of movingObjects) {
-        const speed = pathSpeeds[obj.pathIndex] ?? 95;
+        const speed = (pathSpeeds[obj.pathIndex] ?? 95) * dampenerFactor;
         obj.spawnAge = Math.min(0.3, (obj.spawnAge ?? 0.3) + dt);
         obj.distance += speed * tideDirection * dt;
 
@@ -416,6 +424,9 @@ function drawObstacles(ctx) {
         } else if (isNearDanger) {
             ctx.fillStyle = "#fbbf24";
             ctx.fillText("WARNING!", obs.x + obs.width / 2, obs.y - 10);
+        } else if (obs.cycleDuration && isActive) {
+            ctx.fillStyle = "#fb7185";
+            ctx.fillText("DAMPENING", obs.x + obs.width / 2, obs.y - 10);
         }
         ctx.restore();
     }
